@@ -44,7 +44,11 @@ class JavCodeParserTest {
         "3DSVR-123|3DSVR-123",
         "300MAAN-123|300MAAN-123",
         "748SP-001|748SP-001",
-        "MKBD-S123|MKBD-S123"
+        "MKBD-S123|MKBD-S123",
+        "01_ABP-548 中文字幕|ABP-548",
+        "01_ABP_548 中文字幕|ABP-548",
+        "438_ABP-548 中文字幕|ABP-548",
+        "ABP-548 映画 Movie.2024-12-01|ABP-548"
     })
     void extractsTheCompleteIdentityWithoutMediaTags(String input, String expected) {
         assertEquals(List.of(expected), JavCodeParser.extract(input).stream().map(JavCodeParser.Code::value).toList());
@@ -54,7 +58,8 @@ class JavCodeParserTest {
     @NullAndEmptySource
     @ValueSource(strings = {"438_emiri_01_hd", "X265.1080P.mp4", "AVC-264", "HEVC-265", "1920x1080",
         "102816-001", "2026-12-02", "118ABP00548", "ABP-049XYZ", "ABP-049C", "CARIB-102711",
-        "HEYDOUGA-4017", "ABC-1234567", "123ABP-548", "ABP-5489X", "FC2-PPV-1234567X"})
+        "HEYDOUGA-4017", "ABC-1234567", "123ABP-548", "ABP-5489X", "FC2-PPV-1234567X",
+        "Movie.2024-12-01", "Movie 2024.12.1", "Title2024_01_31", "438_emiri_01"})
     void doesNotInventOrTruncateAnIdentity(String input) {
         assertTrue(JavCodeParser.extract(input).isEmpty(), () -> "Unexpected candidate in " + input);
     }
@@ -75,5 +80,15 @@ class JavCodeParserTest {
         assertEquals(List.of("CARIB-013117-363", "CARIBBEAN-013117-363"),
             JavCodeParser.extract("CARIB-013117-363 CARIBBEAN-013117-363")
                 .stream().map(JavCodeParser.Code::value).toList());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "CARIB-102711-843-1PONDO|CARIB-102711-843|1PONDO-102711-843",
+        "102816-001-carib-102711-843|CARIB-102816-001|CARIB-102711-843",
+        "ABP-548 + 02_ABP-549|ABP-548|ABP-549"
+    })
+    void preservesCrossingOrOrdinalPrefixedDistinctIdentities(String input, String first, String second) {
+        assertEquals(List.of(first, second), JavCodeParser.extract(input).stream().map(JavCodeParser.Code::value).toList());
     }
 }

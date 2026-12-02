@@ -2,6 +2,7 @@ package org.tinymediamanager.scraper.tpdb.service;
 
 import okhttp3.MediaType;
 import okhttp3.ResponseBody;
+import com.google.gson.Gson;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -32,6 +33,19 @@ class ControllerSearchResponseTest {
     void validEmptyDataIsAnOrdinaryMiss() throws Exception {
         SceneSearch search = new SceneSearch();
         search.data = List.of();
+        assertSame(search, Controller.readSearchResponse(Response.success(search)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"data\":[null]}", "{\"data\":[{}]}", "{\"data\":[{\"id\":\" \"}]}"})
+    void rejectsNonemptyResponsesWithoutAnyUsableRelease(String json) {
+        SceneSearch search = new Gson().fromJson(json, SceneSearch.class);
+        assertThrows(IOException.class, () -> Controller.readSearchResponse(Response.success(search)));
+    }
+
+    @Test
+    void acceptsMixedResponsesWithAnIdentifiableRelease() throws Exception {
+        SceneSearch search = new Gson().fromJson("{\"data\":[null,{}, {\"id\":\"one\"}]}", SceneSearch.class);
         assertSame(search, Controller.readSearchResponse(Response.success(search)));
     }
 }

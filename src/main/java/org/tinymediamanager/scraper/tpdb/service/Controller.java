@@ -118,6 +118,10 @@ public class Controller {
         }
         SceneSearch body = response.body();
         if (body == null || body.data == null) throw new IOException("TPDB search response is missing data");
+        if (!body.data.isEmpty() && body.data.stream().noneMatch(scene ->
+            scene != null && scene.id != null && !scene.id.isBlank())) {
+            throw new IOException("TPDB search response contains no identifiable releases");
+        }
         return body;
     }
 

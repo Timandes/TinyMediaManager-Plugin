@@ -1,6 +1,8 @@
 package org.tinymediamanager.scraper.tpdb;
 
 import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.DateTimeException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -9,6 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
 /** Extracts identities, not arbitrary words containing digits. Never rewrites the user's query. */
@@ -43,7 +46,8 @@ final class JavCodeParser {
         rule("(MKBD|MKD)-?S([0-9]{2,3})", m -> plain(m.group(1) + "-S" + m.group(2)))
     );
     private static final Pattern GENERIC = Pattern.compile(LEFT + "([A-Z]{2,10})" + SEP + "([0-9]{2,6})" + RIGHT);
-    private static final Pattern SPLIT_NUMERIC_PREFIX = Pattern.compile("(?:^|[^A-Z0-9-])[0-9]+_$");
+    private static final Pattern SPLIT_NUMERIC_PREFIX = Pattern.compile("(?:^|[^A-Z0-9-])[0-9]{3,}_$");
+    private static final Pattern DATE = Pattern.compile("(?<![0-9])((?:19|20)[0-9]{2})[-_.\\s]([0-9]{1,2})[-_.\\s]([0-9]{1,2})(?![0-9])");
 
     private JavCodeParser() { }
 
@@ -84,11 +88,24 @@ final class JavCodeParser {
             Matcher matcher = rule.pattern.matcher(text);
             while (matcher.find()) add(hits, matcher, rule.code.apply(matcher));
         }
+        List<MatchResult> dates = new ArrayList<>();
+        Matcher date = DATE.matcher(text);
+        while (date.find()) {
+            try {
+                LocalDate.of(Integer.parseInt(date.group(1)), Integer.parseInt(date.group(2)), Integer.parseInt(date.group(3)));
+                dates.add(date.toMatchResult());
+            } catch (DateTimeException ignored) {
+                // A digit sequence is not a calendar date merely because its separators resemble one.
+            }
+        }
         Matcher generic = GENERIC.matcher(text);
         while (generic.find()) {
             if (RESERVED.contains(generic.group(1))) continue;
+            if (dates.stream().anyMatch(d -> generic.start(2) < d.end() && generic.end(2) > d.start())) continue;
             // 438_emiri_01 is a split descriptive filename, not the registered prefix 438EMIRI.
-            if (SPLIT_NUMERIC_PREFIX.matcher(text.substring(0, generic.start())).find()) continue;
+            // Do not suppress explicit hyphenated codes or ordinary 01_/02_ file ordinals.
+            if (text.substring(generic.end(1), generic.start(2)).contains("_")
+                && SPLIT_NUMERIC_PREFIX.matcher(text.substring(0, generic.start())).find()) continue;
             add(hits, generic, plain(generic.group(1) + "-" + generic.group(2)));
         }
         hits.sort(Comparator.comparingInt(Hit::start));
@@ -96,9 +113,10 @@ final class JavCodeParser {
     }
 
     private static void add(List<Hit> hits, Matcher matcher, Code code) {
-        if (hits.stream().noneMatch(h -> matcher.start() < h.end && matcher.end() > h.start)) {
-            hits.add(new Hit(matcher.start(), matcher.end(), code));
-        }
+        if (hits.stream().anyMatch(h -> matcher.start() >= h.start && matcher.end() <= h.end)) return;
+        hits.removeIf(h -> h.start >= matcher.start() && h.end <= matcher.end());
+        // Crossing identities are distinct candidates, even when they share a site token or digits.
+        hits.add(new Hit(matcher.start(), matcher.end(), code));
     }
 
     private static Rule rule(String body, Function<Matcher, Code> code) {

@@ -57,7 +57,9 @@ class JavSearchTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {"438_emiri_01_hd|JAV", "ABP-548 ABP-549|JAV",
-        "ABP-548 title|SCENE", "ABP-548 title|MOVIE"})
+        "ABP-548 title|SCENE", "ABP-548 title|MOVIE",
+        "CARIB-102711-843-1PONDO|JAV", "102816-001-carib-102711-843|JAV",
+        "ABP-548 + 02_ABP-549|JAV", "Movie.2024-12-01|JAV"})
     void usesOnlyOriginalQueryWhenCodeLookupIsInapplicable(String original, String mode) throws Exception {
         List<String> calls = new ArrayList<>();
         JavSearch search = new JavSearch((q, t) -> {
