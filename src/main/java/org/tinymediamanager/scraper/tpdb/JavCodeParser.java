@@ -49,7 +49,36 @@ final class JavCodeParser {
 
     static List<Code> extract(String query) {
         if (query == null || query.isBlank()) return List.of();
-        String text = normalize(query);
+        List<Hit> hits = collect(normalize(query));
+        LinkedHashMap<String, Code> identities = new LinkedHashMap<>();
+        for (Hit hit : hits) identities.putIfAbsent(hit.code.value, hit.code);
+        return List.copyOf(identities.values());
+    }
+
+    /** Full external IDs must parse end-to-end; a title containing a code is not an identity. */
+    static boolean matches(Code code, String externalId, String siteName) {
+        if (externalId == null || externalId.isBlank()) return false;
+        String text = normalize(externalId).strip();
+        List<Hit> hits = collect(text);
+        if (hits.size() == 1 && hits.get(0).start == 0 && hits.get(0).end == text.length()) {
+            Code external = hits.get(0).code;
+            String knownSite = siteName(siteName);
+            return code.equals(external) && (code.site == null || knownSite == null || code.site.equals(knownSite));
+        }
+        if (code.site == null || !code.site.equals(siteName(siteName))) return false;
+        Matcher pair = Pattern.compile("([0-9]{6})" + PAIR_SEP + "([0-9]{2,4})").matcher(text);
+        return pair.matches() && code.equals(site(code.site, pair.group(1), pair.group(2)));
+    }
+
+    private static String siteName(String name) {
+        if (name == null) return null;
+        String text = normalize(name).strip();
+        if (text.equals("1PON")) return "1PONDO";
+        return Set.of("1PONDO", "CARIB", "CARIBBEAN", "CARIBPR", "10MUSUME", "PACOPACOMAMA").contains(text)
+            ? text : null;
+    }
+
+    private static List<Hit> collect(String text) {
         List<Hit> hits = new ArrayList<>();
         for (Rule rule : RULES) {
             Matcher matcher = rule.pattern.matcher(text);
@@ -63,9 +92,7 @@ final class JavCodeParser {
             add(hits, generic, plain(generic.group(1) + "-" + generic.group(2)));
         }
         hits.sort(Comparator.comparingInt(Hit::start));
-        LinkedHashMap<String, Code> identities = new LinkedHashMap<>();
-        for (Hit hit : hits) identities.putIfAbsent(hit.code.value, hit.code);
-        return List.copyOf(identities.values());
+        return hits;
     }
 
     private static void add(List<Hit> hits, Matcher matcher, Code code) {
