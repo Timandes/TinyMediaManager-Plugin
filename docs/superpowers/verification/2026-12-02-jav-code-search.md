@@ -20,6 +20,10 @@ A read-only independent review found four material boundary defects. Reproductio
 
 No minor findings were deferred. Missing external_id with a usable TPDB ID remains eligible for original-title results, as designed.
 
+## Subsequent integration
+
+On 2026-12-02, after the user confirmed the deployed behavior and requested mainline integration, the feature was merged into `main` with merge commit `1e75a3c`. All 108 tests passed again on the merged tree, and the merge was pushed successfully to `Timandes/TinyMediaManager-Plugin:main`. The no-push statement in the original verification result above records the state before this later request.
+
 ## Decisions
 
 - Use the fresh clone and feature branch requested by the user rather than creating another worktree. Existing work is isolated; the checkout is intentionally retained.

@@ -63,8 +63,8 @@ git remote -v
 # upstream https://github.com/ThePornDatabase/TinyMediaManager-Plugin.git
 ```
 
-Changes live on `feature/jav-code-search`; publishing and installation are
-separate from building the fork.
+The JAV search changes are maintained in this fork. Publishing and installation
+are separate from building the fork.
 <!-- PROJECT SHIELDS -->
 
 
